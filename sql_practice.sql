@@ -284,3 +284,128 @@ SELECT c.state, c.city, SUM(i.invoice_total) AS total_sales
 FROM invoices i
 JOIN clients c USING (client_id)
 GROUP BY c.state, c.city WITH ROLLUP;
+
+-- 29. SUBQUERIES --------------------------------------------------------
+-- Products more expensive than product 3
+USE sql_store;
+
+SELECT *
+FROM products
+WHERE unit_price > (
+    SELECT unit_price
+    FROM products
+    WHERE product_id = 3
+);
+
+-- Employees who earn more than the average
+USE sql_hr;
+
+SELECT *
+FROM employees
+WHERE salary > (
+    SELECT AVG(salary)
+    FROM employees
+);
+
+-- 30. IN OPERATOR -------------------------------------------------------
+-- Products that have never been ordered
+USE sql_store;
+
+SELECT *
+FROM products
+WHERE product_id NOT IN (
+    SELECT DISTINCT product_id
+    FROM order_items
+);
+
+-- 31. SUBQUERIES VS JOINS -----------------------------------------------
+-- Clients without invoices (subquery version)
+USE sql_invoicing;
+
+SELECT *
+FROM clients
+WHERE client_id NOT IN (
+    SELECT DISTINCT client_id
+    FROM invoices
+);
+
+-- 32. ALL KEYWORD -------------------------------------------------------
+-- Invoices larger than every invoice of client 3
+USE sql_invoicing;
+
+SELECT *
+FROM invoices
+WHERE invoice_total > ALL (
+    SELECT invoice_total
+    FROM invoices
+    WHERE client_id = 3
+);
+
+-- 33. ANY KEYWORD -------------------------------------------------------
+-- Clients with at least 2 invoices
+USE sql_invoicing;
+
+SELECT *
+FROM clients
+WHERE client_id = ANY (
+    SELECT client_id
+    FROM invoices
+    GROUP BY client_id
+    HAVING COUNT(*) >= 2
+);
+
+-- 34. CORRELATED SUBQUERIES ---------------------------------------------
+-- Employees who earn more than the average in their own office
+-- (the subquery runs once for each employee)
+USE sql_hr;
+
+SELECT *
+FROM employees e
+WHERE salary > (
+    SELECT AVG(salary)
+    FROM employees
+    WHERE office_id = e.office_id
+);
+
+-- 35. EXISTS OPERATOR ---------------------------------------------------
+-- Products that have never been ordered
+USE sql_store;
+
+SELECT *
+FROM products p
+WHERE NOT EXISTS (
+    SELECT product_id
+    FROM order_items
+    WHERE product_id = p.product_id
+);
+
+-- 36. SUBQUERIES IN THE SELECT CLAUSE -----------------------------------
+-- Each invoice compared with the average invoice
+USE sql_invoicing;
+
+SELECT
+    invoice_id,
+    invoice_total,
+    (SELECT AVG(invoice_total) FROM invoices) AS invoice_avg,
+    invoice_total - (SELECT invoice_avg) AS difference
+FROM invoices;
+
+-- 37. SUBQUERIES IN THE FROM CLAUSE -------------------------------------
+-- Each client's total sales compared with the average invoice
+-- (a subquery in FROM needs an alias)
+USE sql_invoicing;
+
+SELECT *
+FROM (
+    SELECT
+        client_id,
+        name,
+        (SELECT SUM(invoice_total)
+         FROM invoices
+         WHERE client_id = c.client_id) AS totalsales,
+        (SELECT AVG(invoice_total)
+         FROM invoices) AS avg,
+        (SELECT totalsales - avg) AS difference
+    FROM clients c
+) AS sales_summary
+WHERE totalsales IS NOT NULL;
